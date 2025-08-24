@@ -8,9 +8,12 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Carbon\Carbon;
+use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 
 class CollectionController extends Controller
 {
+    use AuthorizesRequests;
+ 
     /**
      * Afficher la liste des collections
      */
@@ -55,6 +58,8 @@ class CollectionController extends Controller
         $wasteReports = WasteReport::whereNotIn('id', function($query) {
             $query->select('waste_report_id')->from('collections');
         })->with('user')->get();
+        // la vue attend $pendingReports
+        $pendingReports = $wasteReports;
 
         // Récupérer les collecteurs (utilisateurs avec le rôle collector)
         $collectors = User::role('collector')->get();
@@ -67,7 +72,7 @@ class CollectionController extends Controller
             $selectedWasteReport = WasteReport::find($selectedWasteReportId);
         }
 
-        return view('collections.create', compact('wasteReports', 'collectors', 'selectedWasteReportId', 'selectedWasteReport'));
+    return view('collections.create', compact('wasteReports', 'pendingReports', 'collectors', 'selectedWasteReportId', 'selectedWasteReport'));
     }
 
     /**
@@ -106,6 +111,43 @@ class CollectionController extends Controller
         ]);
 
         return redirect()->route('collections.index')->with('success', 'Collection assignée avec succès !');
+    }
+
+    /**
+     * Assign multiple waste reports to a collector (bulk assign)
+     */
+    public function bulkAssign(Request $request)
+    {
+        $this->authorize('create', Collection::class);
+
+        $request->validate([
+            'report_ids' => 'required|array|min:1',
+            'report_ids.*' => 'integer|exists:waste_reports,id',
+            'collector_id' => 'required|integer|exists:users,id',
+            'scheduled_date' => 'nullable|date',
+        ]);
+
+        $reportIds = $request->input('report_ids');
+        $collectorId = $request->input('collector_id');
+        $scheduled = $request->input('scheduled_date') ?: now()->toDateString();
+
+        $created = 0;
+        foreach ($reportIds as $rid) {
+            // skip if already assigned
+            if (Collection::where('waste_report_id', $rid)->exists()) continue;
+
+            Collection::create([
+                'waste_report_id' => $rid,
+                'collector_id' => $collectorId,
+                'scheduled_date' => $scheduled,
+                'status' => 'assigned',
+                'assigned_at' => now(),
+                'assigned_by' => Auth::id(),
+            ]);
+            $created++;
+        }
+
+        return redirect()->back()->with('success', "{$created} signalement(s) assigné(s) avec succès.");
     }
 
     /**

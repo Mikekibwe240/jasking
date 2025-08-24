@@ -405,23 +405,50 @@
             <!-- Liste des signalements -->
             <div class="card">
                 <div class="card-title">📋 Tous les signalements par ordre chronologique</div>
-                
+
                 @if($reports->count() > 0)
+                    @if(auth()->user()->hasRole('admin'))
+                        <form id="bulk-assign-form" method="POST" action="{{ route('collections.bulkAssign') }}">
+                            @csrf
+                            <div style="display:flex; gap:1rem; align-items:center; margin-bottom:1rem;">
+                                <label style="display:flex; align-items:center; gap:0.5rem; color:#cbd5e1;">
+                                    <input type="checkbox" id="select-all" />
+                                    Tout sélectionner
+                                </label>
+
+                                <select name="collector_id" class="form-select" required>
+                                    <option value="">Sélectionner un collecteur</option>
+                                    @foreach($collectors as $collector)
+                                        <option value="{{ $collector->id }}">{{ $collector->name }}</option>
+                                    @endforeach
+                                </select>
+
+                                <input type="datetime-local" name="scheduled_date" class="form-input" style="max-width:260px;" />
+
+                                <button type="submit" class="btn btn-warning">➕ Assigner la sélection</button>
+                            </div>
+                    @endif
+
                     @foreach($reports as $report)
                         <div class="report-item">
                             <div class="report-header">
-                                <div>
-                                    <h3 class="report-title">{{ $report->title }}</h3>
-                                    <div class="report-meta">
-                                        👤 <span class="report-user">{{ $report->user->name }}</span>
-                                        | 📅 {{ $report->created_at->format('d/m/Y à H:i') }}
-                                        | ⚖️ {{ $report->quantity }}
-                                    </div>
-                                    @if($report->collection && $report->collection->collector)
-                                        <div class="report-meta">
-                                            🚛 Assigné à: <span class="report-user">{{ $report->collection->collector->name }}</span>
-                                        </div>
+                                <div style="display:flex; gap:0.75rem; align-items:flex-start;">
+                                    @if(auth()->user()->hasRole('admin'))
+                                        <input type="checkbox" name="report_ids[]" value="{{ $report->id }}" class="report-checkbox" style="margin-top:6px;" />
                                     @endif
+                                    <div>
+                                        <h3 class="report-title">{{ $report->title }}</h3>
+                                        <div class="report-meta">
+                                            👤 <span class="report-user">{{ $report->user->name }}</span>
+                                            | 📅 {{ $report->created_at->format('d/m/Y à H:i') }}
+                                            | ⚖️ {{ $report->quantity }}
+                                        </div>
+                                        @if($report->collection && $report->collection->collector)
+                                            <div class="report-meta">
+                                                🚛 Assigné à: <span class="report-user">{{ $report->collection->collector->name }}</span>
+                                            </div>
+                                        @endif
+                                    </div>
                                 </div>
                                 <span class="status-badge status-{{ $report->status }}">
                                     @switch($report->status)
@@ -439,19 +466,19 @@
                                     @endswitch
                                 </span>
                             </div>
-                            
+
                             @if($report->description)
                                 <div class="report-description">
                                     {{ $report->description }}
                                 </div>
                             @endif
-                            
+
                             @if($report->address)
                                 <div class="report-address">
                                     📍 {{ $report->address }}
                                 </div>
                             @endif
-                            
+
                             <div class="report-actions">
                                 <a href="/waste-reports/{{ $report->id }}" class="btn btn-primary" style="font-size: 0.875rem; padding: 0.5rem 1rem;">
                                     👁️ Voir Détails
@@ -469,7 +496,11 @@
                             </div>
                         </div>
                     @endforeach
-                    
+
+                    @if(auth()->user()->hasRole('admin'))
+                        </form>
+                    @endif
+
                     <!-- Pagination -->
                     @if($reports->hasPages())
                         <div style="margin-top: 2rem; display: flex; justify-content: center;">
@@ -487,4 +518,33 @@
         </div>
     </div>
 </body>
+<script>
+    (function(){
+        const selectAll = document.getElementById('select-all');
+        if (selectAll) {
+            selectAll.addEventListener('change', function() {
+                const checked = this.checked;
+                document.querySelectorAll('.report-checkbox').forEach(cb => cb.checked = checked);
+            });
+        }
+
+        const form = document.getElementById('bulk-assign-form');
+        if (form) {
+            form.addEventListener('submit', function(e){
+                const any = Array.from(document.querySelectorAll('.report-checkbox')).some(cb => cb.checked);
+                const collector = form.querySelector('[name="collector_id"]').value;
+                if (!any) {
+                    e.preventDefault();
+                    alert('Veuillez sélectionner au moins un signalement à assigner.');
+                    return;
+                }
+                if (!collector) {
+                    e.preventDefault();
+                    alert('Veuillez sélectionner un collecteur.');
+                    return;
+                }
+            });
+        }
+    })();
+</script>
 </html>

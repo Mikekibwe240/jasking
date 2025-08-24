@@ -63,7 +63,10 @@
             <select name="receiver_id" id="receiver_id" class="form-select" aria-describedby="receiverHelp" required>
                 <option value="">Sélectionnez un destinataire</option>
                 @foreach($users as $user)
-                    <option value="{{ $user->id }}" {{ old('receiver_id', request('reply_to')) == $user->id ? 'selected' : '' }}>
+                    @php
+                        $defaultReceiver = old('receiver_id', isset($replyData) ? ($replyData['recipient_id'] ?? null) : (request('reply_to') ?? request('reply_to')) );
+                    @endphp
+                    <option value="{{ $user->id }}" {{ (int)$defaultReceiver === (int)$user->id ? 'selected' : '' }}>
                         {{ $user->name }} - {{ ucfirst($user->roles->first()->name ?? 'Utilisateur') }}
                     </option>
                 @endforeach
@@ -77,9 +80,9 @@
         <!-- Sujet -->
         <div class="form-group">
             <label for="subject" class="form-label">📋 Sujet</label>
-            <input type="text" name="subject" id="subject" class="form-input" 
-                   value="{{ old('subject', request('reply_subject') ? 'Re: ' . request('reply_subject') : '') }}" 
-                   placeholder="Objet du message" aria-required="true" required>
+         <input type="text" name="subject" id="subject" class="form-input"
+             value="{{ old('subject', isset($replyData) ? ($replyData['subject'] ?? '') : ( request('reply_subject') ? 'Re: ' . request('reply_subject') : ( request('subject') ?? '' ) ) ) }}"
+             placeholder="Objet du message" aria-required="true" required>
             @error('subject')
                 <div class="form-error">{{ $message }}</div>
             @enderror

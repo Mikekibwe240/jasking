@@ -152,7 +152,8 @@
                                         @if($message->waste_report_id)
                                             <span class="badge">📋 Rapport #{{ $message->waste_report_id }}</span>
                                         @endif
-                                        <a href="{{ route('messages.create') }}" class="btn btn-secondary" style="margin-left:0.75rem;">✉️ Nouveau</a>
+                                        {{-- New message: prefill recipient when clicked from a sent message item (reply_to param) --}}
+                                        <a href="{{ route('messages.create') }}?reply_to={{ $message->receiver->id }}&reply_subject={{ urlencode($message->subject) }}" class="btn btn-secondary" style="margin-left:0.75rem;">✉️ Nouveau</a>
                                     </div>
                                 </div>
                             </div>

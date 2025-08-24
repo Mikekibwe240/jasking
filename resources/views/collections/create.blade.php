@@ -28,70 +28,94 @@
 @if($pendingReports->count() > 0 && $collectors->count() > 0)
     <div class="form-container">
         <div class="card">
-            <h3 class="card-title">📋 Nouvelle Assignment</h3>
-            
-            <form action="{{ route('collections.store') }}" method="POST" class="form-container">
+            <h3 class="card-title">📋 Nouvelle Assignation</h3>
+
+            <form action="{{ route('collections.store') }}" method="POST" class="form-grid">
                 @csrf
-                
-            <div class="form-group">
-                <label for="waste_report_id" class="form-label">
-                    📍 Signalement à assigner *
-                </label>
-                <select name="waste_report_id" id="waste_report_id" class="form-select" required>
-                    <option value="">Sélectionnez un signalement</option>
-                    @foreach($pendingReports as $report)
-                        <option value="{{ $report->id }}" {{ old('waste_report_id') == $report->id ? 'selected' : '' }}>
-                            #{{ $report->id }} - {{ $report->address }} ({{ $report->quantity }} kg) - {{ $report->user->name }}
-                        </option>
-                    @endforeach
-                </select>
-                @error('waste_report_id')
-                    <div class="form-error">{{ $message }}</div>
-                @enderror
-            </div>
 
-            <div class="form-group">
-                <label for="collector_id" class="form-label">
-                    👤 Collecteur *
-                </label>
-                <select name="collector_id" id="collector_id" class="form-select" required>
-                    <option value="">Sélectionnez un collecteur</option>
-                    @foreach($collectors as $collector)
-                        <option value="{{ $collector->id }}" {{ old('collector_id') == $collector->id ? 'selected' : '' }}>
-                            {{ $collector->name }} ({{ $collector->email }})
-                        </option>
-                    @endforeach
-                </select>
-                @error('collector_id')
-                    <div class="form-error">{{ $message }}</div>
-                @enderror
-            </div>
+                <style>
+                    .form-grid { display:grid; grid-template-columns: 1fr 320px; gap:1.25rem; align-items:start; }
+                    .form-column { background:transparent; }
+                    .field { margin-bottom:1rem; }
+                    .form-label { display:block; margin-bottom:0.4rem; color:#cbd5e1; font-weight:700; }
+                    .form-input, .form-select { width:100%; padding:0.6rem 0.75rem; border-radius:0.5rem; border:1px solid #334155; background:#0f172a; color:#e2e8f0; }
+                    .form-help { font-size:0.85rem; color:#94a3b8; margin-top:0.35rem; }
+                    .form-actions { display:flex; gap:0.75rem; margin-top:0.75rem; }
+                    @media (max-width:900px){ .form-grid{ grid-template-columns:1fr; } }
+                </style>
 
-            <div class="form-group">
-                <label for="scheduled_date" class="form-label">
-                    📅 Date et heure programmées *
-                </label>
-                <input type="datetime-local" 
-                       id="scheduled_date" 
-                       name="scheduled_date" 
-                       value="{{ old('scheduled_date') }}"
-                       class="form-input"
-                       min="{{ now()->format('Y-m-d\TH:i') }}"
-                       required>
-                @error('scheduled_date')
-                    <div class="form-error">{{ $message }}</div>
-                @enderror
-                <p class="form-help">La date doit être dans le futur</p>
-            </div>
+                <div class="form-column">
+                    {{-- Waste report selection or selected summary --}}
+                    <div class="field">
+                        <label class="form-label">📍 Signalement à assigner *</label>
+                        @if(!empty($selectedWasteReport))
+                            <div style="background:linear-gradient(135deg,#06121a,#0b2030);padding:1rem;border-radius:0.5rem;border:1px solid #24313f;color:#e2e8f0;">
+                                <strong>#{{ $selectedWasteReport->id }} - {{ $selectedWasteReport->address }}</strong>
+                                <div style="font-size:0.9rem;color:#94a3b8;margin-top:0.5rem;">{{ Str::limit($selectedWasteReport->description ?? '', 120) }}</div>
+                                <div style="margin-top:0.6rem;color:#94a3b8;font-size:0.85rem;">Par : {{ $selectedWasteReport->user->name }} — Quantité : {{ $selectedWasteReport->quantity }}</div>
+                            </div>
+                            <input type="hidden" name="waste_report_id" value="{{ $selectedWasteReport->id }}" />
+                        @else
+                            <select name="waste_report_id" id="waste_report_id" class="form-select" required>
+                                <option value="">Sélectionnez un signalement</option>
+                                @foreach($pendingReports as $report)
+                                    <option value="{{ $report->id }}" {{ old('waste_report_id') == $report->id || (isset($selectedWasteReportId) && $selectedWasteReportId == $report->id) ? 'selected' : '' }}>
+                                        #{{ $report->id }} — {{ Str::limit($report->address, 60) }} · {{ $report->user->name }} · {{ $report->quantity }}kg
+                                    </option>
+                                @endforeach
+                            </select>
+                        @endif
+                        @error('waste_report_id')<div class="form-error">{{ $message }}</div>@enderror
+                    </div>
 
-                <div class="form-actions">
-                    <button type="submit" class="btn btn-primary">
-                        ✅ Assigner le Signalement
-                    </button>
-                    <a href="{{ route('collections.index') }}" class="btn btn-secondary">
-                        ↩️ Annuler
-                    </a>
+                    <div class="field">
+                        <label for="collector_id" class="form-label">👤 Collecteur *</label>
+                        <select name="collector_id" id="collector_id" class="form-select" required>
+                            <option value="">Sélectionnez un collecteur</option>
+                            @foreach($collectors as $collector)
+                                <option value="{{ $collector->id }}" {{ old('collector_id') == $collector->id ? 'selected' : '' }}>{{ $collector->name }} — {{ $collector->email }}</option>
+                            @endforeach
+                        </select>
+                        @error('collector_id')<div class="form-error">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="scheduled_date" class="form-label">📅 Date et heure programmées *</label>
+                        <input type="datetime-local" id="scheduled_date" name="scheduled_date" value="{{ old('scheduled_date') }}" class="form-input" min="{{ now()->format('Y-m-d\TH:i') }}" required />
+                        <div class="form-help">Choisissez une date ultérieure. Format local.</div>
+                        @error('scheduled_date')<div class="form-error">{{ $message }}</div>@enderror
+                    </div>
+
+                    <div class="field">
+                        <label for="notes" class="form-label">📝 Notes (optionnel)</label>
+                        <textarea name="notes" id="notes" class="form-input" rows="3">{{ old('notes') }}</textarea>
+                        <div class="form-help">Ajoutez des informations complémentaires pour le collecteur.</div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary">✅ Assigner</button>
+                        <a href="{{ route('collections.index') }}" class="btn btn-secondary">↩️ Annuler</a>
+                    </div>
                 </div>
+
+                <aside class="form-column">
+                    <div style="position:sticky; top:1rem;">
+                        <div class="card" style="padding:1rem;">
+                            <h4 style="margin:0 0 0.5rem 0; color:#3b82f6;">ℹ️ Récapitulatif</h4>
+                            <p style="color:#94a3b8; font-size:0.95rem;">Ici vous pouvez revoir le signalement sélectionné et choisir le collecteur ainsi que la date.</p>
+                            <hr style="border-color:#23313f; margin:0.75rem 0;" />
+                            <div style="color:#cbd5e1; font-size:0.95rem;">
+                                <strong>Total signalements en attente:</strong> {{ $pendingReports->count() }}
+                            </div>
+                            <div style="color:#cbd5e1; font-size:0.95rem; margin-top:0.5rem;">
+                                <strong>Collecteurs disponibles:</strong> {{ $collectors->count() }}
+                            </div>
+                            <div style="margin-top:1rem;">
+                                <a href="{{ route('waste-reports.index') }}" class="btn btn-primary" style="width:100%;">📋 Voir signalements</a>
+                            </div>
+                        </div>
+                    </div>
+                </aside>
             </form>
         </div>
 

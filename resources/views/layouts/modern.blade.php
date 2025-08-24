@@ -20,9 +20,9 @@
             border-right: 1px solid #334155;
             display: flex;
             flex-direction: column;
-            padding: 2rem 1rem;
+            padding: 2.5rem 1.5rem; /* plus d'espace autour de la sidebar */
         }
-        .logo { text-align: center; margin-bottom: 2rem; }
+    .logo { text-align: center; margin-bottom: 2.5rem; }
         .logo-text {
             font-size: 1.5rem;
             font-weight: 800;
@@ -33,7 +33,7 @@
             margin-bottom: 0.5rem;
         }
         .logo-subtitle { color: #94a3b8; font-size: 0.9rem; }
-        .sidebar-nav { display: flex; flex-direction: column; gap: 1.25rem; margin-top: 2rem; }
+    .sidebar-nav { display: flex; flex-direction: column; gap: 1.5rem; margin-top: 2.25rem; }
         .sidebar-link {
             color: #e2e8f0;
             text-decoration: none;
@@ -50,7 +50,7 @@
         .header {
             background: #1e293b;
             border-bottom: 1px solid #334155;
-            padding: 1.5rem 2rem 1rem 2rem;
+            padding: 1.75rem 2.5rem 1.25rem 2.5rem; /* plus d'espace au header */
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -88,10 +88,14 @@
         .logout-btn:hover { background: #dc2626; }
         .main-content {
             flex: 1;
+            padding: 2.5rem; /* espace interne pour éviter que le contenu colle au header/sidebar */
         }
         .page-content {
-            padding: 2rem;
+            padding: 2.5rem;
         }
+
+        /* Espace entre sidebar et main */
+        .layout { display: flex; min-height: 100vh; column-gap: 1.5rem; }
         .card {
             background: linear-gradient(135deg, #1e293b, #0f172a);
             border: 1px solid #334155;
@@ -160,10 +164,27 @@
         @media (max-width: 768px) { .mobile-menu-btn { display: block; } }
     </style>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+    <!-- Tailwind CSS CDN for utility classes used in views (development convenience) -->
+    <script src="https://cdn.tailwindcss.com"></script>
     @stack('styles')
 </head>
 <body>
-    @if(Auth::check())
+    @php
+        // Considérer plusieurs routes publiques (login, register, password, verification) comme pages invitées
+        $isGuestRoute = request()->routeIs('login')
+            || request()->routeIs('register')
+            || request()->routeIs('password.request')
+            || request()->routeIs('password.email')
+            || request()->routeIs('password.reset')
+            || request()->routeIs('verification.notice')
+            || request()->routeIs('verification.verify')
+            || request()->is('login')
+            || request()->is('register')
+            || request()->is('password*')
+            || request()->is('verification*');
+    @endphp
+
+    @if(Auth::check() && !$isGuestRoute)
     <div class="layout">
         <aside class="sidebar" id="sidebar">
             <div class="logo">
@@ -172,10 +193,27 @@
             </div>
             <nav class="sidebar-nav">
                 <a href="{{ route('dashboard') }}" class="sidebar-link{{ request()->routeIs('dashboard') ? ' active' : '' }}">Tableau de bord</a>
-                <a href="{{ route('waste-reports.index') }}" class="sidebar-link{{ request()->is('waste-reports*') ? ' active' : '' }}">Signalements</a>
-                @can('voir collections')
-                <a href="{{ route('collections.index') }}" class="sidebar-link{{ request()->is('collections*') ? ' active' : '' }}">Collectes</a>
-                @endcan
+
+                {{-- Les collecteurs voient 'Collectes' au lieu de 'Signalements' --}}
+                @if(auth()->user()->hasRole('collector'))
+                    <a href="{{ route('collections.index') }}" class="sidebar-link{{ request()->is('collections*') ? ' active' : '' }}">Collectes</a>
+                @else
+                    <a href="{{ route('waste-reports.index') }}" class="sidebar-link{{ request()->is('waste-reports*') ? ' active' : '' }}">Signalements</a>
+                @endif
+
+                {{-- Pour les admins afficher Collections et Utilisateurs --}}
+                @if(auth()->user()->hasRole('admin'))
+                    <a href="{{ route('collections.index') }}" class="sidebar-link{{ request()->is('collections*') ? ' active' : '' }}">Collectes</a>
+                    <a href="{{ route('users.index') }}" class="sidebar-link{{ request()->is('users*') ? ' active' : '' }}">Utilisateurs</a>
+                @else
+                    {{-- si ce n'est pas un collecteur, afficher le lien Collections quand la permission existe (éviter duplication pour les collecteurs) --}}
+                    @unless(auth()->user()->hasRole('collector'))
+                        @can('voir collections')
+                            <a href="{{ route('collections.index') }}" class="sidebar-link{{ request()->is('collections*') ? ' active' : '' }}">Collectes</a>
+                        @endcan
+                    @endunless
+                @endif
+
                 <a href="{{ route('messages.index') }}" class="sidebar-link{{ request()->is('messages*') ? ' active' : '' }}">Messages</a>
                 <a href="{{ route('profile.edit') }}" class="sidebar-link{{ request()->is('profile*') ? ' active' : '' }}">Profil</a>
             </nav>

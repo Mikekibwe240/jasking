@@ -12,7 +12,14 @@
 <div class="form-container">
     <div class="card report-panel">
         <h3 class="card-title">📝 Informations du signalement</h3>
-        
+        {{-- Flash messages --}}
+        @if(session('success'))
+            <div class="alert alert-success" id="flash-success">✅ {{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="alert alert-error" id="flash-error">⚠️ {{ session('error') }}</div>
+        @endif
+
         <form action="{{ route('waste-reports.store') }}" method="POST" enctype="multipart/form-data" id="wasteReportForm">
         @csrf
         
@@ -37,9 +44,7 @@
                       placeholder="Ex: Avenue Lumumba, Quartier Kenya, Commune Lubumbashi, près du marché central" 
                       required>{{ old('address') }}</textarea>
             <p class="form-help">Indiquez l'adresse la plus précise possible (rue, quartier, commune, points de repère)</p>
-            @error('address')
-                <p class="form-error">{{ $message }}</p>
-            @enderror
+            <p class="form-error" id="error-address">@error('address'){{ $message }}@enderror</p>
         </div>
 
         <!-- Type de Déchets -->
@@ -58,9 +63,7 @@
                 <option value="autre" {{ old('waste_type') == 'autre' ? 'selected' : '' }}>❓ Autre</option>
             </select>
             <p class="form-help">Sélectionnez le type de déchets qui correspond le mieux à votre signalement</p>
-            @error('waste_type')
-                <p class="form-error">{{ $message }}</p>
-            @enderror
+            <p class="form-error" id="error-waste_type">@error('waste_type'){{ $message }}@enderror</p>
         </div>
 
         <!-- Quantité -->
@@ -79,9 +82,7 @@
                    class="form-input"
                    placeholder="Ex: 3">
             <p class="form-help">Estimez le nombre de sacs poubelles standards (50L) nécessaires</p>
-            @error('quantity')
-                <p class="form-error">{{ $message }}</p>
-            @enderror
+            <p class="form-error" id="error-quantity">@error('quantity'){{ $message }}@enderror</p>
         </div>
 
         <!-- Description -->
@@ -90,9 +91,7 @@
             <textarea name="description" id="description" rows="4" class="form-textarea" 
                       placeholder="Décrivez les déchets en détail (état, composition, particularités, odeurs, risques...)">{{ old('description') }}</textarea>
             <p class="form-help">Plus de détails aident nos équipes à mieux préparer la collecte</p>
-            @error('description')
-                <p class="form-error">{{ $message }}</p>
-            @enderror
+            <p class="form-error" id="error-description">@error('description'){{ $message }}@enderror</p>
         </div>
 
         <!-- Urgence -->
@@ -106,9 +105,7 @@
                 <option value="urgent" {{ old('urgency') == 'urgent' ? 'selected' : '' }}>🔴 Urgente - Collecte immédiate</option>
             </select>
             <p class="form-help">L'urgence détermine la priorité de traitement de votre signalement</p>
-            @error('urgency')
-                <p class="form-error">{{ $message }}</p>
-            @enderror
+            <p class="form-error" id="error-urgency">@error('urgency'){{ $message }}@enderror</p>
         </div>
 
         <!-- Photo des déchets -->
@@ -127,9 +124,7 @@
             </div>
             <img id="imagePreview" class="photo-preview" alt="Aperçu de l'image" style="display: none;">
             <p class="form-help">Une photo aide nos équipes à mieux comprendre la situation</p>
-            @error('photo')
-                <p class="form-error">{{ $message }}</p>
-            @enderror
+            <p class="form-error" id="error-photo">@error('photo'){{ $message }}@enderror</p>
         </div>
 
         <!-- Coordonnées cachées -->
@@ -137,10 +132,10 @@
         <input type="hidden" id="longitude" name="longitude" value="{{ old('longitude', config('services.geolocation.default_longitude')) }}">
         
         @error('latitude')
-            <p class="form-error">La position géographique est requise</p>
+            <p class="form-error">{{ $message }}</p>
         @enderror
         @error('longitude')
-            <p class="form-error">La position géographique est requise</p>
+            <p class="form-error">{{ $message }}</p>
         @enderror
 
             <!-- Buttons -->
@@ -267,6 +262,17 @@
 
 @push('scripts')
 <script>
+function showInlineError(fieldId, message){
+    const el = document.getElementById('error-'+fieldId);
+    if(el){ el.textContent = message; }
+}
+
+function clearInlineErrors(){
+    ['address','waste_type','quantity','description','urgency','photo'].forEach(f => {
+        const el = document.getElementById('error-'+f); if(el) el.textContent = '';
+    });
+}
+
     let locationDetected = false;
     
     function getLocation() {
@@ -371,7 +377,7 @@
         const initialLng = document.getElementById('longitude').value;
         console.log('Valeurs initiales:', initialLat, initialLng);
         
-        // Vérifier si ce sont les coordonnées problématiques
+    // Vérifier si ce sont les coordonnées problématiques
         if (Math.abs(parseFloat(initialLat) + 11.666300) < 0.0001 && 
             Math.abs(parseFloat(initialLng) - 27.475000) < 0.0001) {
             console.warn('⚠️ COORDONNÉES PROBLÉMATIQUES DÉTECTÉES DANS LE FORMULAIRE!');
@@ -384,6 +390,29 @@
         
         // Petite temporisation pour laisser la page se charger complètement
         setTimeout(getLocation, 500);
+
+        // Client-side validation simple en français
+        const form = document.getElementById('wasteReportForm');
+        form.addEventListener('submit', function(e){
+            clearInlineErrors();
+            let hasError = false;
+            const address = document.getElementById('address').value.trim();
+            const wasteType = document.getElementById('waste_type').value;
+            const quantity = parseInt(document.getElementById('quantity').value || '0', 10);
+
+            if(!address){ showInlineError('address', "Veuillez renseigner l'adresse."); hasError = true; }
+            if(!wasteType){ showInlineError('waste_type', "Veuillez sélectionner un type de déchets."); hasError = true; }
+            if(!quantity || quantity < 1){ showInlineError('quantity', "Veuillez saisir une quantité valide (>=1)."); hasError = true; }
+
+            if(hasError){
+                e.preventDefault();
+                const flash = document.getElementById('flash-error');
+                if(flash){ flash.textContent = 'Veuillez corriger les erreurs du formulaire.'; flash.style.display = 'block'; }
+                window.scrollTo({ top: 200, behavior: 'smooth' });
+            } else {
+                const flash = document.getElementById('flash-success'); if(flash) flash.style.display = 'none';
+            }
+        });
     });
 </script>
 @endpush

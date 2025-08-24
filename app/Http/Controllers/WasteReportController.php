@@ -22,16 +22,44 @@ class WasteReportController extends Controller
     {
         $user = Auth::user();
         
-        // Pour l'instant, on affiche tous les signalements de l'utilisateur connecté
-        $query = WasteReport::where('user_id', $user->id)->with(['user', 'collection']);
-        
-        // Filtres
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        // Afficher selon le rôle : admin voit tout, collecteur voit ses assignations, utilisateur voit ses propres signalements
+        $roles = $user->roles->pluck('name');
+        if ($roles->contains('admin')) {
+            $query = WasteReport::with(['user', 'collection']);
+        } elseif ($roles->contains('collector')) {
+            // collecteur voit les signalements qui lui sont assignés
+            $query = WasteReport::whereHas('collection', function($q) use ($user) {
+                $q->where('collector_id', $user->id);
+            })->with(['user', 'collection']);
+        } else {
+            // utilisateur normal
+            $query = WasteReport::where('user_id', $user->id)->with(['user', 'collection']);
         }
         
-        if ($request->filled('search')) {
-            $search = $request->search;
+        // Filtres
+        // search may come as 'q' (from views) or 'search'
+        $search = $request->input('q', $request->input('search'));
+        $statusFilter = $request->input('status');
+
+        if ($statusFilter) {
+            // If user filters by status, consider status stored either on the WasteReport or on the related Collection
+            if ($statusFilter === 'pending') {
+                // pending means not yet assigned OR explicitly pending
+                $query->where(function($qq) {
+                    $qq->where('status', 'pending')
+                       ->orWhereDoesntHave('collection');
+                });
+            } else {
+                $query->where(function($qq) use ($statusFilter) {
+                    $qq->where('status', $statusFilter)
+                       ->orWhereHas('collection', function($c) use ($statusFilter) {
+                           $c->where('status', $statusFilter);
+                       });
+                });
+            }
+        }
+
+        if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                   ->orWhere('address', 'like', "%{$search}%")
@@ -41,8 +69,16 @@ class WasteReportController extends Controller
         
         $reports = $query->latest()->paginate(10);
         
-        // Calculer les statistiques
-        $baseQuery = WasteReport::where('user_id', $user->id);
+        // Calculer les statistiques selon le scope visible
+        if ($roles->contains('admin')) {
+            $baseQuery = WasteReport::query();
+        } elseif ($roles->contains('collector')) {
+            $baseQuery = WasteReport::whereHas('collection', function($q) use ($user) {
+                $q->where('collector_id', $user->id);
+            });
+        } else {
+            $baseQuery = WasteReport::where('user_id', $user->id);
+        }
         $stats = [
             'total' => $baseQuery->count(),
             'pending' => $baseQuery->whereDoesntHave('collection')->count(),
@@ -75,12 +111,26 @@ class WasteReportController extends Controller
         }
 
         // Filtres
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        $search = $request->input('q', $request->input('search'));
+        $statusFilter = $request->input('status');
+
+        if ($statusFilter) {
+            if ($statusFilter === 'pending') {
+                $query->where(function($qq) {
+                    $qq->where('status', 'pending')
+                       ->orWhereDoesntHave('collection');
+                });
+            } else {
+                $query->where(function($qq) use ($statusFilter) {
+                    $qq->where('status', $statusFilter)
+                       ->orWhereHas('collection', function($c) use ($statusFilter) {
+                           $c->where('status', $statusFilter);
+                       });
+                });
+            }
         }
 
-        if ($request->filled('search')) {
-            $search = $request->search;
+        if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                   ->orWhere('address', 'like', "%{$search}%")
@@ -91,9 +141,12 @@ class WasteReportController extends Controller
             });
         }
 
-        $reports = $query->latest()->paginate(15);
+    $reports = $query->latest()->paginate(15);
 
-        return view('waste-reports.admin-index', compact('reports'));
+    // Récupérer les collecteurs pour l'assignation en masse
+    $collectors = \App\Models\User::role('collector')->get();
+
+    return view('waste-reports.admin-index', compact('reports', 'collectors'));
     }
 
     /**
@@ -110,6 +163,29 @@ class WasteReportController extends Controller
      */
     public function store(Request $request)
     {
+        $messages = [
+            'address.required' => "L'adresse est requise.",
+            'address.max' => "L'adresse ne doit pas dépasser :max caractères.",
+            'waste_type.required' => "Le type de déchets est requis.",
+            'waste_type.in' => "Le type de déchets sélectionné n'est pas valide.",
+            'quantity.required' => "La quantité est requise.",
+            'quantity.integer' => "La quantité doit être un nombre entier.",
+            'quantity.min' => "La quantité minimale est :min.",
+            'quantity.max' => "La quantité maximale est :max.",
+            'description.max' => "La description ne doit pas dépasser :max caractères.",
+            'urgency.required' => "Le niveau d'urgence est requis.",
+            'urgency.in' => "Le niveau d'urgence sélectionné n'est pas valide.",
+            'photo.image' => "Le fichier doit être une image.",
+            'photo.mimes' => "Le format de l'image doit être :values.",
+            'photo.max' => "La photo ne doit pas dépasser :max kilo-octets.",
+            'latitude.required' => "La position (latitude) est requise.",
+            'latitude.numeric' => "La latitude doit être un nombre.",
+            'latitude.between' => "La latitude doit être comprise entre :min et :max.",
+            'longitude.required' => "La position (longitude) est requise.",
+            'longitude.numeric' => "La longitude doit être un nombre.",
+            'longitude.between' => "La longitude doit être comprise entre :min et :max.",
+        ];
+
         $validated = $request->validate([
             'address' => 'required|string|max:500',
             // autoriser 'autre' (option présente dans la version moderne du formulaire)
@@ -120,7 +196,7 @@ class WasteReportController extends Controller
             'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-        ]);
+        ], $messages);
 
         // Débogage des coordonnées reçues
         Log::info('Coordonnées reçues pour nouveau signalement', [
@@ -225,6 +301,29 @@ class WasteReportController extends Controller
                 ->with('error', 'Ce signalement ne peut plus être modifié.');
         }
 
+        $messages = [
+            'address.required' => "L'adresse est requise.",
+            'address.max' => "L'adresse ne doit pas dépasser :max caractères.",
+            'waste_type.required' => "Le type de déchets est requis.",
+            'waste_type.in' => "Le type de déchets sélectionné n'est pas valide.",
+            'quantity.required' => "La quantité est requise.",
+            'quantity.integer' => "La quantité doit être un nombre entier.",
+            'quantity.min' => "La quantité minimale est :min.",
+            'quantity.max' => "La quantité maximale est :max.",
+            'description.max' => "La description ne doit pas dépasser :max caractères.",
+            'urgency.required' => "Le niveau d'urgence est requis.",
+            'urgency.in' => "Le niveau d'urgence sélectionné n'est pas valide.",
+            'photo.image' => "Le fichier doit être une image.",
+            'photo.mimes' => "Le format de l'image doit être :values.",
+            'photo.max' => "La photo ne doit pas dépasser :max kilo-octets.",
+            'latitude.required' => "La position (latitude) est requise.",
+            'latitude.numeric' => "La latitude doit être un nombre.",
+            'latitude.between' => "La latitude doit être comprise entre :min et :max.",
+            'longitude.required' => "La position (longitude) est requise.",
+            'longitude.numeric' => "La longitude doit être un nombre.",
+            'longitude.between' => "La longitude doit être comprise entre :min et :max.",
+        ];
+
         $validated = $request->validate([
             'address' => 'required|string|max:500',
             // autoriser 'autre' également à l'édition
@@ -235,7 +334,7 @@ class WasteReportController extends Controller
             'photo' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
-        ]);
+        ], $messages);
 
         // Génération du titre automatique
         $title = 'Signalement - ' . Str::limit($validated['address'], 30);

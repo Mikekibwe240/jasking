@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends('layouts.guest-modern')
 
 @section('title', 'Inscription - EcoManage')
 

@@ -16,10 +16,9 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
         
-        // Déterminer le rôle de l'utilisateur
+        // Déterminer le rôle de l'utilisateur (utiliser hasRole() plus robuste)
         $userRole = 'user'; // par défaut
         $userRoles = $user->roles->pluck('name')->toArray();
-        
         if (in_array('admin', $userRoles)) {
             $userRole = 'admin';
         } elseif (in_array('collector', $userRoles)) {
@@ -34,18 +33,21 @@ class DashboardController extends Controller
             $dashboardData = [
                 'userRole' => 'admin',
                 'stats' => [
-                    'total_users' => User::count(),
-                    'total_collectors' => User::role('collector')->count(),
-                    'total_reports' => WasteReport::count(),
+                    // clés utilisées par la vue admin (ajout/normalisation)
+                    'users' => User::count(),
+                    'collectors' => User::role('collector')->count(),
+                    'waste_reports' => WasteReport::count(),
                     'pending_reports' => WasteReport::whereNotIn('id', function($query) {
                         $query->select('waste_report_id')->from('collections');
                     })->count(),
-                    'total_collections' => Collection::count(),
-                    'completed_collections' => Collection::where('status', 'completed')->count(),
-                    'pending_collections' => Collection::where('status', 'assigned')->count(),
+                    'collections' => Collection::count(),
+                    'collections_completed' => Collection::where('status', 'completed')->count(),
+                    'assigned_collections' => Collection::where('status', 'assigned')->count(),
+                    'messages_unread' => Message::whereNull('read_at')->count(),
                 ],
                 'recent_reports' => WasteReport::with('user')->latest()->take(5)->get(),
                 'recent_collections' => Collection::with(['wasteReport.user', 'collector'])->latest()->take(5)->get(),
+                // count messages for admin dashboard (today's count still available as separate key if needed)
                 'messages_count' => Message::where('receiver_id', $user->id)->where('created_at', '>=', Carbon::today())->count(),
             ];
             

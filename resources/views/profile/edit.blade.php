@@ -205,7 +205,8 @@
         <div class="stat-card">
             <div class="stat-icon">📅</div>
             <div class="stat-content">
-                <div class="stat-number">{{ auth()->user()->created_at->diffInDays() }}</div>
+                {{-- Afficher un entier (jours complets). Si une valeur décimale apparaît, on la normalise ici. --}}
+                <div class="stat-number">{{ (int) floor(auth()->user()->created_at->floatDiffInDays()) }}</div>
                 <div class="stat-label">Jours d'Ancienneté</div>
             </div>
         </div>

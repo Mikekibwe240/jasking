@@ -41,12 +41,16 @@ Route::middleware('auth')->group(function () {
     Route::resource('waste-reports', WasteReportController::class);
     // Routes pour les collections
     Route::resource('collections', CollectionController::class);
+    // Route explicite pour mise à jour du statut d'une collection (utilisée par le tableau)
+    Route::patch('collections/{collection}/status', [CollectionController::class, 'updateStatus'])->name('collections.updateStatus');
     // Routes pour les messages
     Route::resource('messages', MessageController::class);
     Route::get('messages/{message}/reply', [MessageController::class, 'reply'])->name('messages.reply');
     // Routes administrateur
     Route::middleware('role:admin')->group(function () {
         Route::resource('users', App\Http\Controllers\Admin\UserController::class);
+    // Bulk assign collections (admin only)
+    Route::post('admin/collections/bulk-assign', [App\Http\Controllers\CollectionController::class, 'bulkAssign'])->name('collections.bulkAssign');
     });
 });
 
