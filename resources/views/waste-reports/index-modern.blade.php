@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <title>Mes Signalements - EcoManage</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --sidebar-width: 280px;
+        }
+        
+        body { 
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; 
+            background-color: #0f172a; 
+            color: #e2e8f0;
+            line-height: 1.6;
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: var(--sidebar-width);
+            height: 100vh;
+            background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+            border-right: 1px solid #334155;
+            z-index: 50;
+            overflow-y: auto;
+        }
+        
+        .sidebar-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid #334155;
+        }
+        
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #3b82f6;
+            text-decoration: none;
+        }
+        
+        .nav-menu {
+            padding: 1.5rem 0;
+        }
+        
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 1.5rem;
+            color: #94a3b8;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 3px solid transparent;
+        }
+        
+        .nav-item:hover, .nav-item.active {
+            background-color: #1e293b;
+            color: #3b82f6;
+            border-left-color: #3b82f6;
+        }
+        
+        .nav-icon {
+            width: 20px;
+            height: 20px;
+            font-size: 1.25rem;
+        }
+        
+        /* Main Content */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            min-height: 100vh;
+        }
+        
+        .header {
+            background: #1e293b;
+            border-bottom: 1px solid #334155;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .header-title {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #e2e8f0;
+        }
+        
+        .content {
+            padding: 2rem;
+        }
+        
+        .card {
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border: 1px solid #334155;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        
+        .card-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #e2e8f0;
+            margin-bottom: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .stat-card {
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            border: 1px solid #334155;
+            border-radius: 1rem;
+            padding: 1.5rem;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+        }
+        
+        .stat-number {
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+        }
+        
+        .stat-label {
+            color: #94a3b8;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+        
+        .stat-total { color: #3b82f6; }
+        .stat-pending { color: #f59e0b; }
+        .stat-assigned { color: #8b5cf6; }
+        .stat-collected { color: #10b981; }
+        
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 0.5rem;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 1rem;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+            color: white;
+        }
+        
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #1d4ed8, #1e40af);
+            transform: translateY(-1px);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+        }
+        
+        .report-item {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid #334155;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            transition: all 0.3s ease;
+        }
+        
+        .report-item:hover {
+            background: rgba(30, 41, 59, 0.8);
+            border-color: #3b82f6;
+        }
+        
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+        }
+        
+        .report-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #e2e8f0;
+            margin: 0 0 0.5rem 0;
+        }
+        
+        .report-meta {
+            color: #94a3b8;
+            font-size: 0.875rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .report-description {
+            color: #cbd5e1;
+            margin-bottom: 1rem;
+            line-height: 1.5;
+        }
+        
+        .report-address {
+            color: #94a3b8;
+            font-size: 0.875rem;
+            margin-bottom: 1rem;
+        }
+        
+        .status-badge {
+            padding: 0.5rem 1rem;
+            border-radius: 1rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        
+        .status-pending {
+            background: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+            border: 1px solid #f59e0b;
+        }
+        
+        .status-assigned {
+            background: rgba(139, 92, 246, 0.2);
+            color: #8b5cf6;
+            border: 1px solid #8b5cf6;
+        }
+        
+        .status-completed {
+            background: rgba(16, 185, 129, 0.2);
+            color: #10b981;
+            border: 1px solid #10b981;
+        }
+        
+        .report-actions {
+            display: flex;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #64748b;
+        }
+        
+        .empty-state-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+        
+        .empty-state h3 {
+            color: #e2e8f0;
+            margin-bottom: 0.5rem;
+        }
+        
+        .empty-state p {
+            margin-bottom: 2rem;
+        }
+        
+        .actions-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <a href="/dashboard" class="logo">
+                <span>🌱</span>
+                <span>EcoManage</span>
+            </a>
+        </div>
+        
+        <nav class="nav-menu">
+            <a href="/dashboard" class="nav-item">
+                <span class="nav-icon">🏠</span>
+                <span>Tableau de bord</span>
+            </a>
+            <a href="/messages" class="nav-item">
+                <span class="nav-icon">💬</span>
+                <span>Messages</span>
+            </a>
+            <a href="/collections" class="nav-item">
+                <span class="nav-icon">📋</span>
+                <span>Collectes</span>
+            </a>
+            <a href="/waste-reports" class="nav-item active">
+                <span class="nav-icon">📊</span>
+                <span>Signalements</span>
+            </a>
+            <a href="/profile" class="nav-item">
+                <span class="nav-icon">👤</span>
+                <span>Mon Profil</span>
+            </a>
+        </nav>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="header">
+            <h1 class="header-title">📊 Mes Signalements</h1>
+            <a href="/waste-reports/create" class="btn btn-primary">
+                ➕ Nouveau Signalement
+            </a>
+        </div>
+        
+        <div class="content">
+            <!-- Statistiques -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-number stat-total">{{ $reports->total() }}</div>
+                    <div class="stat-label">Total signalements</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number stat-pending">{{ $reports->where('status', 'pending')->count() }}</div>
+                    <div class="stat-label">En attente</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number stat-assigned">{{ $reports->where('status', 'assigned')->count() }}</div>
+                    <div class="stat-label">Assignés</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number stat-collected">{{ $reports->where('status', 'completed')->count() }}</div>
+                    <div class="stat-label">Collectés</div>
+                </div>
+            </div>
+            
+            <!-- Liste des signalements -->
+            <div class="card">
+                <div class="card-title">📋 Historique des signalements</div>
+                
+                @if($reports->count() > 0)
+                    @foreach($reports as $report)
+                        <div class="report-item">
+                            <div class="report-header">
+                                <div>
+                                    <h3 class="report-title">{{ $report->title }}</h3>
+                                    <div class="report-meta">
+                                        📅 {{ $report->created_at->format('d/m/Y à H:i') }}
+                                        | 🗑️ {{ ucfirst($report->waste_type) }}
+                                        | ⚖️ {{ $report->quantity }} kg
+                                    </div>
+                                </div>
+                                <span class="status-badge status-{{ $report->status }}">
+                                    @switch($report->status)
+                                        @case('pending')
+                                            En attente
+                                            @break
+                                        @case('assigned')
+                                            Assigné
+                                            @break
+                                        @case('completed')
+                                            Terminé
+                                            @break
+                                        @default
+                                            {{ ucfirst($report->status) }}
+                                    @endswitch
+                                </span>
+                            </div>
+                            
+                            @if($report->description)
+                                <div class="report-description">
+                                    {{ $report->description }}
+                                </div>
+                            @endif
+                            
+                            @if($report->address)
+                                <div class="report-address">
+                                    📍 {{ $report->address }}
+                                </div>
+                            @endif
+                            
+                            <div class="report-actions">
+                                <a href="/waste-reports/{{ $report->id }}" class="btn btn-primary" style="font-size: 0.875rem; padding: 0.5rem 1rem;">
+                                    👁️ Voir
+                                </a>
+                                @if($report->status === 'pending')
+                                    <a href="/waste-reports/{{ $report->id }}/edit" class="btn btn-success" style="font-size: 0.875rem; padding: 0.5rem 1rem;">
+                                        ✏️ Modifier
+                                    </a>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                    
+                    <!-- Pagination -->
+                    @if($reports->hasPages())
+                        <div style="margin-top: 2rem; display: flex; justify-content: center;">
+                            {{ $reports->links() }}
+                        </div>
+                    @endif
+                @else
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <h3>Aucun signalement</h3>
+                        <p>Vous n'avez pas encore créé de signalement.</p>
+                        <a href="/waste-reports/create" class="btn btn-primary">
+                            Créer mon premier signalement
+                        </a>
+                    </div>
+                @endif
+            </div>
+        </div>
+    </div>
+</body>
+</html>

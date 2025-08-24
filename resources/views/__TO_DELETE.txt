@@ -1,0 +1,32 @@
+Liste des fichiers à supprimer pour nettoyage du projet :
+
+- test-simple.blade.php
+- waste-reports/create-old-mixed.blade.php
+- waste-reports/create-modern-final.blade.php
+- waste-reports/show-simple.blade.php
+- waste-reports/show-old.blade.php
+- waste-reports/index-simple.blade.php
+- waste-reports/edit-simple.blade.php
+- waste-reports/create-simple.blade.php
+- profile/edit-direct.blade.php
+- messages/index-simple.blade.php
+- messages/index-simple-test.blade.php
+- messages/index-old.blade.php
+- messages/direct.blade.php
+- messages/simple-test.blade.php
+- messages/simple.blade.php
+- messages/index-test-simple.blade.php
+- messages/create-direct.blade.php
+- dashboard-simple.blade.php
+- layouts/simple.blade.php
+- collections/create-test.blade.php
+- collections/create-simple.blade.php
+- collections/create-test-simple.blade.php
+- collections/create-fixed.blade.php
+- collections/create-direct.blade.php
+- dashboards/user.blade.php
+- dashboards/collector.blade.php
+- dashboards/admin.blade.php
+- layouts/guest-modern.blade.php
+
+(À supprimer ou archiver, puis vérifier que toutes les routes et contrôleurs pointent vers les vues modernes uniques.)

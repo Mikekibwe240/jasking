@@ -1,0 +1,20 @@
+Liste des fichiers à garder et à unifier :
+
+- layouts/modern.blade.php
+- dashboard.blade.php
+- waste-reports/index.blade.php
+- waste-reports/create.blade.php
+- waste-reports/edit.blade.php
+- waste-reports/show.blade.php
+- collections/index.blade.php
+- collections/create.blade.php
+- collections/show.blade.php
+- messages/index.blade.php
+- messages/create.blade.php
+- messages/reply.blade.php
+- profile/edit.blade.php
+- admin/users/index.blade.php
+- admin/users/create.blade.php
+- admin/users/edit.blade.php
+
+(Toutes les autres variantes doivent être supprimées ou archivées.)
